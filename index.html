@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Village Mart | Official Store</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #27ae60; --dark: #1b4332; --white: #ffffff; --bg: #f8f9fa; --red: #e74c3c; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); overflow-x: hidden; }
+
+        /* FORCED REGISTRATION SCREEN */
+        #login-screen { 
+            position: fixed; inset: 0; background: #ffffff; 
+            display: flex; flex-direction: column; justify-content: center; 
+            align-items: center; z-index: 10000; padding: 25px; 
+        }
+        .reg-card { 
+            width: 100%; max-width: 360px; background: white; padding: 35px; 
+            border-radius: 25px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); 
+            text-align: center; border: 1px solid #eee;
+        }
+        .welcome-logo { font-size: 4rem; font-weight: 800; color: var(--primary); letter-spacing: -4px; margin-bottom: 5px; }
+        .reg-card p { color: #888; margin-bottom: 20px; font-weight: 500; }
+        
+        input, select { 
+            width: 100%; padding: 15px; margin: 10px 0; 
+            border: 2px solid #f0f0f0; border-radius: 12px; font-size: 1rem; 
+            outline: none; background: #fafafa;
+        }
+        input:focus { border-color: var(--primary); background: #fff; }
+
+        .btn-main { 
+            background: var(--primary); color: white; border: none; 
+            width: 100%; padding: 16px; border-radius: 12px; 
+            font-weight: 800; font-size: 1.1rem; cursor: pointer; margin-top: 10px;
+        }
+
+        /* HEADER */
+        header { 
+            background: white; padding: 12px 5%; display: flex; 
+            justify-content: space-between; align-items: center; 
+            position: sticky; top: 0; z-index: 100; border-bottom: 1px solid #eee;
+        }
+        .logo-vm { font-weight: 900; color: var(--primary); font-size: 1.6rem; cursor: pointer; }
+        .ai-badge { 
+            font-size: 0.7rem; font-weight: 800; padding: 6px 12px; 
+            border-radius: 20px; cursor: pointer; border: 2px solid #eee;
+        }
+        .ai-on { color: var(--primary); border-color: var(--primary); }
+        .ai-off { color: #ccc; }
+
+        /* SEARCH & MIC */
+        .search-container { background: white; padding: 10px 5%; border-bottom: 1px solid #eee; }
+        .search-bar { 
+            display: flex; align-items: center; background: #f1f3f2; 
+            padding: 12px 18px; border-radius: 15px; 
+        }
+        .search-bar input { border: none; background: transparent; width: 100%; padding: 0 10px; margin: 0; }
+        .mic-icon { color: var(--primary); font-size: 1.3rem; cursor: pointer; }
+        .mic-active { color: var(--red); animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+
+        /* CATEGORIES */
+        .cat-scroll { 
+            display: flex; gap: 10px; overflow-x: auto; padding: 12px 5%; 
+            background: white; border-bottom: 1px solid #eee; scrollbar-width: none;
+        }
+        .cat-btn { 
+            padding: 8px 20px; background: #f0f0f0; border-radius: 20px; 
+            white-space: nowrap; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+        }
+        .cat-btn.active { background: var(--primary); color: white; }
+
+        /* EMPTY STATE / LOGO */
+        #home-logo-view { 
+            display: flex; flex-direction: column; align-items: center; 
+            justify-content: center; height: 55vh; text-align: center;
+        }
+        .giant-logo { font-size: 7rem; font-weight: 800; color: #f0f0f0; letter-spacing: -6px; }
+
+        /* COMPACT GRID */
+        .product-grid { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px; 
+        }
+        .p-card { background: white; border-radius: 18px; overflow: hidden; border: 1px solid #eee; position: relative; }
+        .p-card img { width: 100%; height: 110px; object-fit: cover; }
+        .p-info { padding: 10px; }
+        .p-title { font-size: 0.9rem; font-weight: 700; color: #333; height: 1.2rem; overflow: hidden; }
+        .p-price { color: var(--primary); font-weight: 800; font-size: 1.1rem; display: block; margin: 4px 0; }
+        .add-item { 
+            background: var(--primary); color: white; border: none; 
+            width: 100%; padding: 8px; border-radius: 10px; font-weight: 700; cursor: pointer;
+        }
+
+        .page { display: none; }
+        .active { display: block; }
+        
+        .floating-cart { 
+            position: fixed; bottom: 20px; left: 20px; right: 20px; 
+            background: var(--dark); color: white; padding: 16px 25px; 
+            border-radius: 18px; display: flex; justify-content: space-between; 
+            z-index: 999; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="reg-card">
+            <div class="welcome-logo">:vm</div>
+            <p>Please register to start shopping</p>
+            <input type="text" id="reg-name" placeholder="Your Full Name">
+            <input type="number" id="reg-phone" placeholder="Mobile Number">
+            <select id="reg-lang">
+                <option value="en">English AI</option>
+                <option value="kn">ಕನ್ನಡ AI</option>
+                <option value="hi">हिन्दी AI</option>
+            </select>
+            <button class="btn-main" onclick="saveUser()">Register & Enter</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo-vm" onclick="resetToHome()">:vm</div>
+        <div id="ai-toggle" class="ai-badge ai-on" onclick="toggleAI()">
+            <i class="fas fa-robot"></i> AI ON
+        </div>
+        <button onclick="checkAdmin()" style="background:#eee; border:none; padding:6px 12px; border-radius:8px; font-weight:700; font-size:0.7rem;">ADMIN</button>
+    </header>
+
+    <div id="shop-page" class="page active">
+        <div class="search-container">
+            <div class="search-bar">
+                <i class="fas fa-search" style="color:#bbb"></i>
+                <input type="text" id="search-input" placeholder="Search for items..." onkeyup="searchItems()">
+                <i class="fas fa-microphone mic-icon" id="mic-btn" onclick="runVoiceAI()"></i>
+            </div>
+        </div>
+
+        <div class="cat-scroll">
+            <div class="cat-btn" onclick="handleCat('All', this)">All</div>
+            <div class="cat-btn" onclick="handleCat('Fruits', this)">Fruits</div>
+            <div class="cat-btn" onclick="handleCat('Vegetables', this)">Vegetables</div>
+            <div class="cat-btn" onclick="handleCat('Meat', this)">Meat</div>
+            <div class="cat-btn" onclick="handleCat('Groceries', this)">Groceries</div>
+        </div>
+
+        <div id="home-logo-view">
+            <div class="giant-logo">:vm</div>
+            <p style="color:#ccc; font-weight:600;">Welcome to Village Mart</p>
+        </div>
+
+        <div id="product-grid" class="product-grid" style="display:none;"></div>
+    </div>
+
+    <div id="cart-page" class="page" style="padding:20px;">
+        <div style="background:white; padding:25px; border-radius:20px;">
+            <h2 style="margin-bottom:15px;">Your Basket</h2>
+            <div id="basket-list" style="margin-bottom:20px;"></div>
+            <input type="text" id="order-address" placeholder="Enter Full Home Address">
+            <button class="btn-main" onclick="submitOrder()">Confirm & Place Order</button>
+            <p onclick="clearAllData()" style="text-align:center; color:red; margin-top:25px; font-size:0.8rem; cursor:pointer;">Reset & Logout</p>
+        </div>
+    </div>
+
+    <div id="admin-page" class="page" style="padding:20px;">
+        <div style="background:white; padding:20px; border-radius:20px;">
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <button onclick="adminTab('p')" class="btn-main" style="background:#f0f0f0; color:black; flex:1; padding:10px;">Items</button>
+                <button onclick="adminTab('o')" class="btn-main" style="background:#f0f0f0; color:black; flex:1; padding:10px;">Orders</button>
+            </div>
+            <div id="admin-p-sec">
+                <input type="text" id="p-n" placeholder="Product Name">
+                <input type="number" id="p-p" placeholder="Price">
+                <select id="p-c"><option>Fruits</option><option>Vegetables</option><option>Meat</option><option>Groceries</option></select>
+                <input type="text" id="p-i" placeholder="Paste Image Link">
+                <button class="btn-main" onclick="addProduct()">Add to Shop</button>
+                <div id="admin-items-list" style="margin-top:20px;"></div>
+            </div>
+            <div id="admin-o-sec" style="display:none;"><div id="final-orders"></div></div>
+            <button onclick="resetToHome()" class="btn-main" style="background:#888; margin-top:15px;">Close Admin</button>
+        </div>
+    </div>
+
+    <div class="floating-cart" id="cart-bar-ui" style="display:none;" onclick="showPage('cart-page')">
+        <span id="cart-count">0 Items</span>
+        <span>View Basket →</span>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDwhGFpI9FL7R8NFH_zZtWF81LvlioMgJc",
+            authDomain: "villagemart-a5635.firebaseapp.com",
+            databaseURL: "https://villagemart-a5635-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "villagemart-a5635",
+            storageBucket: "villagemart-a5635.firebasestorage.app",
+            messagingSenderId: "763348493075",
+            appId: "1:763348493075:web:904178712d8e78daf8f0e6"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let products = [], cart = {}, selectedCat = null, searchStr = "", ai = true;
+        let user = JSON.parse(localStorage.getItem('vm_user_profile'));
+
+        const msg = {
+            en: { hi: "Welcome", look: "Finding " },
+            hi: { hi: "नमस्ते", look: "खोज रहे हैं " },
+            kn: { hi: "ನಮಸ್ಕಾರ", look: "ಹುಡುಕಲಾಗುತ್ತಿದೆ " }
+        };
+
+        // LOGIN SYSTEM
+        function saveUser() {
+            const n = document.getElementById('reg-name').value;
+            const p = document.getElementById('reg-phone').value;
+            const l = document.getElementById('reg-lang').value;
+            if(n.length < 2 || p.length < 10) return alert("Enter valid Name and Mobile Number!");
+            
+            user = { name: n, phone: p, lang: l };
+            localStorage.setItem('vm_user_profile', JSON.stringify(user));
+            document.getElementById('login-screen').style.display = 'none';
+            speak(msg[l].hi + " " + n);
+        }
+
+        // AI FUNCTIONS
+        function toggleAI() {
+            ai = !ai;
+            const btn = document.getElementById('ai-toggle');
+            btn.className = ai ? 'ai-badge ai-on' : 'ai-badge ai-off';
+            btn.innerHTML = ai ? '<i class="fas fa-robot"></i> AI ON' : '<i class="fas fa-robot"></i> AI OFF';
+        }
+
+        function speak(t) {
+            if(!ai || !user) return;
+            const u = new SpeechSynthesisUtterance(t);
+            u.lang = user.lang === 'kn' ? 'kn-IN' : (user.lang === 'hi' ? 'hi-IN' : 'en-IN');
+            window.speechSynthesis.speak(u);
+        }
+
+        function runVoiceAI() {
+            const Rec = window.webkitSpeechRecognition || window.SpeechRecognition;
+            if(!Rec) return alert("Browser not supported");
+            const r = new Rec();
+            r.lang = user.lang === 'kn' ? 'kn-IN' : (user.lang === 'hi' ? 'hi-IN' : 'en-IN');
+            r.onstart = () => document.getElementById('mic-btn').classList.add('mic-active');
+            r.onend = () => document.getElementById('mic-btn').classList.remove('mic-active');
+            r.onresult = (e) => {
+                const text = e.results[0][0].transcript;
+                document.getElementById('search-input').value = text;
+                searchStr = text.toLowerCase();
+                speak(msg[user.lang].look + text);
+                selectedCat = 'All';
+                renderShop();
+            };
+            r.start();
+        }
+
+        function searchItems() {
+            searchStr = document.getElementById('search-input').value.toLowerCase();
+            if(searchStr.length > 0) {
+                document.getElementById('home-logo-view').style.display = 'none';
+                document.getElementById('product-grid').style.display = 'grid';
+                renderShop();
+            }
+        }
+
+        // TOGGLE CATEGORY LOGIC
+        function handleCat(category, el) {
+            if (selectedCat === category) {
+                resetToHome();
+            } else {
+                selectedCat = category;
+                document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+                el.classList.add('active');
+                document.getElementById('home-logo-view').style.display = 'none';
+                document.getElementById('product-grid').style.display = 'grid';
+                renderShop();
+            }
+        }
+
+        function resetToHome() {
+            selectedCat = null; searchStr = "";
+            document.getElementById('search-input').value = "";
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('home-logo-view').style.display = 'flex';
+            document.getElementById('product-grid').style.display = 'none';
+            showPage('shop-page');
+        }
+
+        // DATABASE LOAD
+        db.ref('products').on('value', s => {
+            const d = s.val(); products = d ? Object.keys(d).map(k=>({...d[k], id:k})) : []; renderShop();
+        });
+
+        function renderShop() {
+            const grid = document.getElementById('product-grid'), al = document.getElementById('admin-items-list');
+            grid.innerHTML = ''; al.innerHTML = '';
+            products.forEach(p => {
+                const sMatch = p.name.toLowerCase().includes(searchStr);
+                const cMatch = selectedCat === 'All' || p.category === selectedCat;
+                if(sMatch && (selectedCat ? cMatch : true)) {
+                    const q = cart[p.id]?.qty || 0;
+                    grid.innerHTML += `<div class="p-card">
+                        <img src="${p.img || 'https://via.placeholder.com/150'}">
+                        <div class="p-info">
+                            <span class="p-title">${p.name}</span>
+                            <span class="p-price">₹${p.price}</span>
+                            <button class="add-item" onclick="addToBasket('${p.id}')">${q>0 ? q + ' in Basket' : 'Add to Basket'}</button>
+                        </div>
+                    </div>`;
+                }
+                al.innerHTML += `<div style="display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #eee;"><span>${p.name}</span><i class="fas fa-trash" onclick="delP('${p.id}')" style="color:red"></i></div>`;
+            });
+        }
+
+        function addToBasket(id) {
+            if(!cart[id]) cart[id] = {...products.find(x=>x.id===id), qty:0};
+            cart[id].qty++;
+            const totalItems = Object.values(cart).reduce((s,i)=>s+i.qty,0);
+            document.getElementById('cart-bar-ui').style.display = totalItems > 0 ? 'flex' : 'none';
+            document.getElementById('cart-count').innerText = totalItems + " Items";
+            document.getElementById('basket-list').innerHTML = Object.values(cart).map(i => `<div style="padding:5px 0;">${i.name} x ${i.qty} = ₹${i.price*i.qty}</div>`).join('');
+            renderShop();
+        }
+
+        function submitOrder() {
+            const addr = document.getElementById('order-address').value;
+            if(!addr) return alert("Address is required!");
+            const items = Object.values(cart).map(i=>`${i.name}(${i.qty})`).join(', ');
+            const total = Object.values(cart).reduce((s,i)=>s+(i.price*i.qty),0);
+            db.ref('orders').push({customer:user.name, phone:user.phone, address:addr, items, total, date:Date.now()}).then(()=>{
+                alert("Order Placed Successfully!"); location.reload();
+            });
+        }
+
+        function addProduct() {
+            const n = document.getElementById('p-n').value, p = document.getElementById('p-p').value, c = document.getElementById('p-c').value, i = document.getElementById('p-i').value;
+            if(n && p) db.ref('products').push({name:n, price:p, category:c, img:i}).then(()=> { document.getElementById('p-n').value=''; document.getElementById('p-p').value=''; });
+        }
+
+        db.ref('orders').on('value', s => {
+            const d = s.val(); const l = document.getElementById('final-orders'); l.innerHTML = '';
+            if(d) Object.keys(d).reverse().forEach(k => { const o = d[k]; l.innerHTML += `<div style="border:1px solid #eee; padding:12px; margin-bottom:10px; border-radius:12px;"><b>${o.customer}</b><br>${o.items}<br>₹${o.total} <button onclick="delO('${k}')" style="float:right; color:red; border:none; background:none;">X</button></div>`; });
+        });
+
+        function showPage(id) { document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+        function checkAdmin() { if(prompt("Password?")==='villagemart@2006') showPage('admin-page'); }
+        function adminTab(t) { document.getElementById('admin-p-sec').style.display = t==='p'?'block':'none'; document.getElementById('admin-o-sec').style.display = t==='o'?'block':'none'; }
+        function delP(id) { if(confirm("Delete?")) db.ref('products/'+id).remove(); }
+        function delO(id) { if(confirm("Delete order?")) db.ref('orders/'+id).remove(); }
+        function clearAllData() { localStorage.clear(); location.reload(); }
+
+        // STARTUP CHECK
+        if(user) document.getElementById('login-screen').style.display = 'none';
+    </script>
+</body>
+</html>
